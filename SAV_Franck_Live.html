@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suivi SAV &amp; Litiges GLS — Accès Direction (Franck)</title>
+  <style>
+    :root { --bg:#0b1220; --card:#111827; --border:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; }
+    .title { font-size:22px; font-weight:800; color:#fff; }
+    .subtitle { font-size:13px; color:var(--muted); margin-top:4px; }
+    .btn { background:#0284c7; color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; font-size:13px; text-decoration:none; }
+    .btn:hover { background:#0369a1; }
+    .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:20px; }
+    .kpi { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .kpi-label { font-size:11.5px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+    .kpi-val { font-size:22px; font-weight:800; margin-top:6px; }
+    .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+    input, select { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:13px; }
+    input { flex:1; min-width:240px; }
+    .table-wrap { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:auto; max-height:70vh; }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    th { position:sticky; top:0; background:#1e293b; color:#e2e8f0; text-align:left; padding:10px 12px; font-weight:700; white-space:nowrap; }
+    td { padding:9px 12px; border-top:1px solid var(--border); vertical-align:top; }
+    tr:hover td { background:#172033; }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+    .b-green { background:#064e3b; color:#6ee7b7; }
+    .b-blue { background:#0c4a6e; color:#7dd3fc; }
+    .b-amber { background:#78350f; color:#fcd34d; }
+    .b-red { background:#7f1d1d; color:#fca5a5; }
+  </style>
+</head>
+<body>
+  <div id="authOverlay" style="position:fixed;inset:0;z-index:99999;background:#0b1220;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:#111827;border:1px solid #1f2937;border-radius:14px;padding:24px;max-width:360px;width:100%;text-align:center;">
+      <div style="font-size:18px;font-weight:800;margin-bottom:6px;">🔐 Accès Direction Sécurisé</div>
+      <div style="font-size:12.5px;color:#9ca3af;margin-bottom:14px;">Entrez votre code d'accès pour consulter le suivi SAV &amp; GLS.</div>
+      <input type="password" id="authCode" placeholder="Code d'accès" style="width:100%;margin-bottom:10px;" onkeydown="if(event.key==='Enter')checkAuth()" />
+      <button class="btn" style="width:100%;" onclick="checkAuth()">Déverrouiller</button>
+      <div id="authErr" style="color:#fca5a5;font-size:12px;margin-top:8px;display:none;">Code incorrect.</div>
+    </div>
+  </div>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="title">📦 Suivi SAV &amp; Litiges GLS — Vue Direction (Live)</div>
+        <div class="subtitle" id="lastSync">Chargement des données en direct depuis FRESH_SAV_Dashboard...</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="loadLive()">🔄 Actualiser</button>
+        <a class="btn" style="background:#1e293b;" href="Dashboard_Pilotage_Adrien_Group.html">← Dashboard Principal</a>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Total Dossiers B2C</div><div class="kpi-val" id="kTotal">-</div></div>
+      <div class="kpi"><div class="kpi-label">Coût Transport GLS</div><div class="kpi-val" id="kTrans">-</div></div>
+      <div class="kpi"><div class="kpi-label">Pertes Produits TTC</div><div class="kpi-val" id="kProd">-</div></div>
+      <div class="kpi"><div class="kpi-label">Indemnisations GLS</div><div class="kpi-val" id="kIndem" style="color:#4ade80;">-</div></div>
+      <div class="kpi"><div class="kpi-label">Perte Nette Réelle</div><div class="kpi-val" id="kNet" style="color:#fca5a5;">-</div></div>
+    </div>
+
+    <div class="controls">
+      <input type="text" id="q" placeholder="Rechercher un client, #commande, N° colis (00...), DM_..., produit..." oninput="renderTable()" />
+      <select id="fSol" onchange="renderTable()">
+        <option value="">Toutes les solutions</option>
+        <option value="renvoi">Renvoi</option>
+        <option value="rembours">Remboursement</option>
+        <option value="code promo">Code promo</option>
+        <option value="confirmer">À confirmer</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Client</th>
+            <th>N° Colis</th>
+            <th>N° Commande</th>
+            <th>N° Demande GLS</th>
+            <th>Incident</th>
+            <th>Solution</th>
+            <th>Preuve</th>
+            <th>Perte Nette</th>
+            <th>Détails / Progrès</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = "https://script.google.com/macros/s/AKfycbzkk35x7rW_4YulwdSjfNfQs0OystbFfju7eKQ7ua9tIe7KLMcd3mTeCgYd4m3N9j8/exec";
+    let ALL_ROWS = [];
+    const fmt = v => (Number(v) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+
+    function badgeClass(sol) {
+      const s = String(sol || "").toLowerCase();
+      if (s.includes("hors discord") || s.includes("confirmer")) return "b-red";
+      if (s.includes("renvoi")) return "b-green";
+      if (s.includes("rembours")) return "b-blue";
+      return "b-amber";
+    }
+
+    function renderTable() {
+      const q = (document.getElementById("q").value || "").toLowerCase();
+      const fSol = (document.getElementById("fSol").value || "").toLowerCase();
+      const filtered = ALL_ROWS.filter(r => {
+        const sol = String(r[6] || "").toLowerCase();
+        if (fSol && !sol.includes(fSol)) return false;
+        if (!q) return true;
+        return r.some(c => String(c || "").toLowerCase().includes(q));
+      });
+      document.getElementById("tbody").innerHTML = filtered.map(r => {
+        const dt = r[0] ? String(r[0]).slice(0, 10) : "";
+        const net = r[14] !== undefined ? fmt(r[14]) : fmt(r[9]);
+        return `<tr>
+          <td style="white-space:nowrap;">${dt}</td>
+          <td><strong>${r[2] || ""}</strong></td>
+          <td>${r[3] || ""}</td>
+          <td>${r[4] || ""}</td>
+          <td>${r[12] || ""}</td>
+          <td>${r[5] || ""}</td>
+          <td><span class="badge ${badgeClass(r[6])}">${r[6] || ""}</span></td>
+          <td>${r[11] || ""}</td>
+          <td style="white-space:nowrap;font-weight:700;">${net}</td>
+          <td style="min-width:260px;color:#cbd5e1;">${r[10] || ""}</td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="10" style="text-align:center;padding:24px;color:#9ca3af;">Aucun dossier trouvé</td></tr>`;
+    }
+
+    async function loadLive() {
+      document.getElementById("lastSync").textContent = "Actualisation en cours...";
+      try {
+        const r = await fetch(API);
+        const d = await r.json();
+        ALL_ROWS = d.rows || [];
+        const brute = Number(d.total_pertes || 0);
+        const indem = Number(d.indemnisations_gls || 64.70);
+        const nette = d.perte_nette !== undefined ? Number(d.perte_nette) : Math.max(0, brute - indem);
+        document.getElementById("kTotal").textContent = d.total_dossiers || ALL_ROWS.length;
+        document.getElementById("kTrans").textContent = fmt(d.cout_renvois);
+        document.getElementById("kProd").textContent = fmt(d.pertes_produits);
+        document.getElementById("kIndem").textContent = "-" + fmt(indem);
+        document.getElementById("kNet").textContent = fmt(nette);
+        document.getElementById("lastSync").textContent = "Synchronisé en direct avec FRESH_SAV_Dashboard • " + new Date().toLocaleTimeString("fr-FR");
+        renderTable();
+      } catch (e) {
+        document.getElementById("lastSync").textContent = "Erreur de chargement live.";
+      }
+    }
+    function checkAuth() {
+      const c = (document.getElementById("authCode").value || "").trim();
+      if (c === "Fresh2026" || c === "Adrien2026") {
+        sessionStorage.setItem("sav_franck_auth", "1");
+        document.getElementById("authOverlay").style.display = "none";
+        loadLive();
+      } else {
+        document.getElementById("authErr").style.display = "block";
+      }
+    }
+    if (sessionStorage.getItem("sav_franck_auth") === "1") {
+      document.getElementById("authOverlay").style.display = "none";
+      loadLive();
+    }
+  </script>
+</body>
+</html>
