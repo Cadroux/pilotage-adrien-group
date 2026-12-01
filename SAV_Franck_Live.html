@@ -108,6 +108,21 @@
       return "b-amber";
     }
 
+    function parseDateFR(val) {
+      const s = String(val || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return new Date(s.slice(0, 10)).getTime() || 0;
+      const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) return new Date(`${m[3]}-${m[2]}-${m[1]}`).getTime() || 0;
+      return 0;
+    }
+
+    function fmtDateFR(val) {
+      const s = String(val || "").trim();
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+      return s.slice(0, 10);
+    }
+
     function renderTable() {
       const q = (document.getElementById("q").value || "").toLowerCase();
       const fSol = (document.getElementById("fSol").value || "").toLowerCase();
@@ -116,16 +131,24 @@
         if (fSol && !sol.includes(fSol)) return false;
         if (!q) return true;
         return r.some(c => String(c || "").toLowerCase().includes(q));
-      });
+      }).sort((a, b) => parseDateFR(b[0]) - parseDateFR(a[0]));
       document.getElementById("tbody").innerHTML = filtered.map(r => {
-        const dt = r[0] ? String(r[0]).slice(0, 10) : "";
+        const dt = fmtDateFR(r[0]);
+        const colis = String(r[3] || "");
+        const colisHtml = /^00[A-Z0-9]{6,10}$/i.test(colis)
+          ? `<a href="https://gls-group.eu/FR/fr/suivi-colis?match=${colis}" target="_blank" style="color:#38bdf8;text-decoration:none;font-weight:700;">${colis} ↗</a>`
+          : colis;
+        const dm = String(r[12] || "");
+        const dmHtml = /^DM_\d+/i.test(dm)
+          ? `<a href="https://gls-group.eu/app/service/closed/page/FR/fr/wicl001#/" target="_blank" style="color:#a78bfa;text-decoration:none;font-weight:700;">${dm} ↗</a>`
+          : dm;
         const net = r[14] !== undefined ? fmt(r[14]) : fmt(r[9]);
         return `<tr>
           <td style="white-space:nowrap;">${dt}</td>
           <td><strong>${r[2] || ""}</strong></td>
-          <td>${r[3] || ""}</td>
+          <td>${colisHtml}</td>
           <td>${r[4] || ""}</td>
-          <td>${r[12] || ""}</td>
+          <td>${dmHtml}</td>
           <td>${r[5] || ""}</td>
           <td><span class="badge ${badgeClass(r[6])}">${r[6] || ""}</span></td>
           <td>${r[11] || ""}</td>
