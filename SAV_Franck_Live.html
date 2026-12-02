@@ -63,8 +63,20 @@
       <div class="kpi"><div class="kpi-label">Perte Nette Réelle</div><div class="kpi-val" id="kNet" style="color:#fca5a5;">-</div></div>
     </div>
 
+    <div class="kpis" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+      <div class="kpi"><div class="kpi-label">💥 Casse Transporteur (GLS)</div><div class="kpi-val" id="rCasse" style="color:#fbbf24;">-</div></div>
+      <div class="kpi"><div class="kpi-label">📦 Colis Perdu / Non reçu (GLS)</div><div class="kpi-val" id="rPerdu" style="color:#f87171;">-</div></div>
+      <div class="kpi"><div class="kpi-label">⚠️ Erreur Préparation / Colis</div><div class="kpi-val" id="rErreur" style="color:#60a5fa;">-</div></div>
+    </div>
+
     <div class="controls">
       <input type="text" id="q" placeholder="Rechercher un client, #commande, N° colis (00...), DM_..., produit..." oninput="renderTable()" />
+      <select id="fType" onchange="renderTable()">
+        <option value="">Tous les types de litiges</option>
+        <option value="casse">💥 Casse Transporteur (GLS)</option>
+        <option value="perdu">📦 Colis Perdu / Non reçu (GLS)</option>
+        <option value="erreur">⚠️ Erreur Préparation / Colis</option>
+      </select>
       <select id="fSol" onchange="renderTable()">
         <option value="">Toutes les solutions</option>
         <option value="renvoi">Renvoi</option>
@@ -126,9 +138,12 @@
     function renderTable() {
       const q = (document.getElementById("q").value || "").toLowerCase();
       const fSol = (document.getElementById("fSol").value || "").toLowerCase();
+      const fType = (document.getElementById("fType").value || "").toLowerCase();
       const filtered = ALL_ROWS.filter(r => {
         const sol = String(r[6] || "").toLowerCase();
+        const typ = String(r[5] || "").toLowerCase();
         if (fSol && !sol.includes(fSol)) return false;
+        if (fType && !typ.includes(fType)) return false;
         if (!q) return true;
         return r.some(c => String(c || "").toLowerCase().includes(q));
       }).sort((a, b) => parseDateFR(b[0]) - parseDateFR(a[0]));
@@ -172,6 +187,13 @@
         document.getElementById("kProd").textContent = fmt(d.pertes_produits);
         document.getElementById("kIndem").textContent = "-" + fmt(indem);
         document.getElementById("kNet").textContent = fmt(nette);
+        const tot = ALL_ROWS.length || 1;
+        const cCasse = ALL_ROWS.filter(x => String(x[5]||"").toLowerCase().includes("casse")).length;
+        const cPerdu = ALL_ROWS.filter(x => String(x[5]||"").toLowerCase().includes("perdu")).length;
+        const cErreur = ALL_ROWS.filter(x => String(x[5]||"").toLowerCase().includes("erreur")).length;
+        document.getElementById("rCasse").textContent = `${cCasse} (${((cCasse/tot)*100).toFixed(1)}%)`;
+        document.getElementById("rPerdu").textContent = `${cPerdu} (${((cPerdu/tot)*100).toFixed(1)}%)`;
+        document.getElementById("rErreur").textContent = `${cErreur} (${((cErreur/tot)*100).toFixed(1)}%)`;
         document.getElementById("lastSync").textContent = "Synchronisé en direct avec FRESH_SAV_Dashboard • " + new Date().toLocaleTimeString("fr-FR");
         renderTable();
       } catch (e) {
